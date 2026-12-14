@@ -1,0 +1,14 @@
+[project]
+name = "nyc-taxi-ingestion"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "boto3>=1.36,<2",
+    "dotenv>=0.9.9",
+    "loguru>=0.7,<1",
+    "python-dotenv>=1.2,<2",
+    "requests>=2.32.4,<3",
+]
+
+[dependency-groups]
+dev = ["ruff>=0.11,<1"]
