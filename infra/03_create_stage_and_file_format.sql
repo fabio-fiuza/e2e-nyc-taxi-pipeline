@@ -1,0 +1,13 @@
+CREATE FILE FORMAT IF NOT EXISTS NYC_TAXI_DB.RAW.NYC_TAXI_PARQUET_FORMAT
+    TYPE = PARQUET;
+
+-- Fill in the IAM credentials in a private editor before creating the stage.
+CREATE STAGE IF NOT EXISTS NYC_TAXI_DB.RAW.NYC_TAXI_YELLOW_STAGE
+    URL = 's3://nyc-taxi-raw-432828558632-us-east-2-an/landing/nyc_taxi/yellow_trips/'
+    CREDENTIALS = (
+        AWS_KEY_ID = '<AWS_KEY_ID>'
+        AWS_SECRET_KEY = '<AWS_SECRET_KEY>'
+    )
+    FILE_FORMAT = (FORMAT_NAME = 'NYC_TAXI_DB.RAW.NYC_TAXI_PARQUET_FORMAT');
+
+LIST @NYC_TAXI_DB.RAW.NYC_TAXI_YELLOW_STAGE;
