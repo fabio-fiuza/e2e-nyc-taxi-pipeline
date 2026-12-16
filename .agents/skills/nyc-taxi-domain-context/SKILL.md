@@ -169,6 +169,7 @@ Tradução oficial dos códigos numéricos da origem para criação de `seeds/` 
 - Valores nulos na coluna `store_and_fwd_flag` devem ser mapeados como `u` (`Unknown`).
 - Valores nulos nas colunas de taxas, pedágios e adicionais (`extra_amount`, `mta_tax_amount`, `tip_amount`, `tolls_amount`, `improvement_surcharge_amount`, `congestion_surcharge_amount`, `airport_fee_amount` e `cbd_congestion_fee_amount`) devem ser mapeados como `0`.
 - Valores nulos nas colunas `fare_amount` e `total_amount` devem ser mantidos como `null`.
+- Preservar `passenger_count` como recebido, sem imputação. O teste singular `assert_passenger_count_missing_only_for_flex_fare` deve falhar se a contagem estiver nula e `payment_type_id` for diferente de `'0'` ou nulo. Flex Fare aceita contagem informada.
 - Gerar chave substituta (`trip_id`) via `dbt_utils.generate_surrogate_key` **após** a tipagem (`CAST`) e o tratamento de nulos (`COALESCE`), combinando `vendor_id`, `pickup_at`, `dropoff_at`, `pickup_location_id`, `dropoff_location_id`, `trip_distance_miles` e `total_amount`.
 
 #### `stg_nyc_taxi__zones.sql`
@@ -178,17 +179,34 @@ Tradução oficial dos códigos numéricos da origem para criação de `seeds/` 
 - Aplicar `lower()` e `trim()` em todas as colunas textuais da tabela.
 - Valores nulos ou strings `'n/a'` na coluna `service_zone` (presentes nos códigos `264` e `265`) devem ser padronizados como `'unknown'`.
 
+### Unicidade das corridas
+
+Aplicar `not_null` com severidade `error` ao `trip_id` nas três camadas. Em `stg_nyc_taxi__yellow_trips`, manter todas as linhas e configurar `unique` com severidade `warn`. Em `int_trips_validated` e `fct_trips`, exigir `unique` com severidade `error`.
+
 ### Camada `Intermediate`
 
 #### `int_trips_validated.sql`
 
 - Ler os dados de `{{ ref('stg_nyc_taxi__yellow_trips') }}`.
-- Linhas com o mesmo `trip_id` devem ser desduplicadas mantendo apenas 1 registro.
+
+**1. Aplicar os filtros de validade antes de deduplicar.** Assim, uma linha inválida não pode ocupar o lugar de outra válida com o mesmo identificador.
+
 - Registros onde `dropoff_at <= pickup_at` devem ser removidos.
 - Registros com corridas de duração menor que **1 minuto** ou maior que **3 horas / 180 minutos** devem ser removidos.
-- Registros com `trip_distance_miles <= 0`, `passenger_count <= 0` ou `passenger_count IS NULL` devem ser removidos.
+- Remover corridas com `trip_distance_miles <= 0`.
+- Para passageiros, manter apenas `passenger_count > 0 OR (passenger_count IS NULL AND payment_type_id = '0')`. Excluir zero e negativos em todas as modalidades. Investigar nulos fora de Flex Fare. Aplicar os demais filtros também às viagens Flex Fare.
+- Reavaliar os pares de `trip_id` após esses filtros. A simulação que excluía todos os nulos de passageiros não representa a regra vigente.
 - Registros com disputas ou erros de taxímetro onde `fare_amount IS NULL`, `fare_amount <= 0`, `total_amount IS NULL` ou `total_amount <= 0` devem ser removidos.
 - Registros com `payment_type_id IN ('3', '4', '6')` (`No charge`, `Dispute`, `Voided trip`) devem ser removidos.
+
+**2. Verificar as chaves após os filtros.**
+
+- Contar as ocorrências de cada `trip_id` entre as linhas válidas. Preservar as chaves únicas.
+- Para chaves repetidas, consolidar linhas idênticas. Se os atributos divergirem, investigar e documentar uma regra de prioridade de negócio antes de escolher uma linha. Usar ordenação determinística com desempate estável sobre os atributos restantes. Sem critério aprovado, sinalizar a falha de unicidade e evitar uma escolha arbitrária.
+- Manter os sete atributos de `trip_id` definidos na staging. Não incorporar números de sequência para mascarar repetições.
+
+**3. Calcular chaves e métricas sobre as corridas válidas, com uma linha por `trip_id`.**
+
 - Deve ser criada a chave `pickup_date_key` referenciando `dim_dates.date_key`.
 - Deve ser criada a chave `dropoff_date_key` referenciando `dim_dates.date_key`.
 - Deve ser criada a chave `pickup_hour_id` referenciando `dim_hours.hour_id`.
@@ -235,7 +253,7 @@ Tradução oficial dos códigos numéricos da origem para criação de `seeds/` 
 | `dropoff_hour_id`       | `VARCHAR`        | FK -> `dim_hours`              | Hora do desembarque para análise de período/tarifa.      |
 | `pickup_at`             | `TIMESTAMP_NTZ`  | Atributo temporal (`not_null`) | Data e hora do embarque.                                 |
 | `dropoff_at`            | `TIMESTAMP_NTZ`  | Atributo temporal (`not_null`) | Data e hora do desembarque.                              |
-| `passenger_count`       | `INTEGER`        | Métrica                        | Quantidade de passageiros.                               |
+| `passenger_count`       | `INTEGER`        | Métrica                        | Quantidade informada, nula apenas para Flex Fare. |
 | `trip_distance_miles`   | `NUMERIC(18, 2)` | Métrica                        | Distância percorrida em milhas.                          |
 | `trip_duration_minutes` | `NUMERIC(18, 2)` | Métrica calculada              | Duração total da corrida em minutos.                     |
 | `avg_speed_mph`         | `NUMERIC(18, 2)` | Métrica calculada              | Velocidade média em milhas por hora.                     |

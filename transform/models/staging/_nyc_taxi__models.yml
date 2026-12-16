@@ -59,7 +59,7 @@ models:
               arguments:
                 values: ['y', 'n', 'u']
       - name: passenger_count
-        description: Quantidade de passageiros.
+        description: "Quantidade de passageiros informada. Nulos são aceitos apenas em Flex Fare (código 0)."
       - name: trip_distance_miles
         description: Distância percorrida em milhas.
       - name: fare_amount
