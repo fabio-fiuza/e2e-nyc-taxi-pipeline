@@ -71,6 +71,7 @@ Contexto oficial de negócio para modelagem dos dados públicos de corridas de t
 | `total_amount`          | `FLOAT`           | `total_amount`                 | `NUMERIC(18, 2)`       |
 | `tpep_pickup_datetime`  | `VARIANT`         | `pickup_at`                    | `TIMESTAMP_NTZ`        |
 | `tpep_dropoff_datetime` | `VARIANT`         | `dropoff_at`                   | `TIMESTAMP_NTZ`        |
+| `source_filename`       | `VARCHAR`         | `source_month`                 | `DATE`                 |
 
 ### Dicionário de Mapeamento Técnico da Fonte Externa (`zones.csv`)
 
@@ -163,6 +164,7 @@ Tradução oficial dos códigos numéricos da origem para criação de `seeds/` 
 
 - Ler os dados brutos da fonte `{{ source('nyc_taxi', 'yellow_tripdata') }}`.
 - Renomear e tipar as colunas de acordo com a seção `Dicionário de Mapeamento Técnico da Fonte Bruta (yellow_tripdata-<year>_<month>.parquet)`.
+- Extrair `source_month` do sufixo `YYYY-MM.parquet` de `source_filename` como o primeiro dia do mês. Exigir `not_null`, preservar todas as linhas na staging e manter esse metadado fora de `trip_id`.
 - Valores nulos na coluna `vendor_id` devem ser mapeados como `-1` (`Null/Unknown`).
 - Valores nulos na coluna `rate_code_id` devem ser mapeados como `99` (`Null/Unknown`).
 - Valores nulos na coluna `payment_type_id` devem ser mapeados como `5` (`Unknown`).
@@ -191,6 +193,7 @@ Aplicar `not_null` com severidade `error` ao `trip_id` nas três camadas. Em `st
 
 **1. Aplicar os filtros de validade antes de deduplicar.** Assim, uma linha inválida não pode ocupar o lugar de outra válida com o mesmo identificador.
 
+- Validar o embarque pelo mês do arquivo. Usar `var('trip_date_tolerance_days')` do dbt (padrão de 7 dias corridos) em ambas as extremidades. Incluir o instante inicial de `source_month` menos a tolerância e excluir o instante inicial do mês seguinte mais a tolerância. Permitir viradas de ano sem exigir igualdade de anos. O calendário analítico de embarque segue `pickup_at`.
 - Registros onde `dropoff_at <= pickup_at` devem ser removidos.
 - Registros com corridas de duração menor que **1 minuto** ou maior que **3 horas / 180 minutos** devem ser removidos.
 - Remover corridas com `trip_distance_miles <= 0`.

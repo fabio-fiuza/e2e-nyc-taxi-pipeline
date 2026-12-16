@@ -25,7 +25,11 @@ standardized as (
         total_amount::numeric(18, 2) as total_amount,
         -- The Parquet loader stores epoch microseconds inside VARIANT.
         to_timestamp_ntz(tpep_pickup_datetime::integer, 6) as pickup_at,
-        to_timestamp_ntz(tpep_dropoff_datetime::integer, 6) as dropoff_at
+        to_timestamp_ntz(tpep_dropoff_datetime::integer, 6) as dropoff_at,
+        try_to_date(
+            regexp_substr(source_filename, '([0-9]{4}-[0-9]{2})[.]parquet$', 1, 1, 'e') || '-01',
+            'YYYY-MM-DD'
+        ) as source_month
 
     from trips
 ),

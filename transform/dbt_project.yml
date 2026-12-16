@@ -4,6 +4,9 @@ config-version: 2
 
 profile: transform
 
+vars:
+  trip_date_tolerance_days: 7
+
 model-paths: ["models"]
 analysis-paths: ["analyses"]
 test-paths: ["tests"]

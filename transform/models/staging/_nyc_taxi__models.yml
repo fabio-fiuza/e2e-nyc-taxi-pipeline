@@ -11,6 +11,10 @@ models:
           - unique:
               config:
                 severity: warn
+      - name: source_month
+        description: Primeiro dia do mês indicado no nome do Parquet de origem.
+        tests:
+          - not_null
       - name: vendor_id
         description: Fornecedor do taxímetro.
         tests:
