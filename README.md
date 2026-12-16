@@ -117,6 +117,12 @@ As regras de negócio e os contratos de dados estão documentados na `.agents/`.
 
 O `trip_id` é uma chave substituta gerada por `dbt_utils.generate_surrogate_key` após a tipagem e o tratamento de nulos. A chave combina fornecedor, datas de embarque e desembarque, zonas de origem e destino, distância e valor total. A view `STAGING.STG_NYC_TAXI__ZONES` usa `{{ ref('zones') }}` para ler `SEEDS.ZONES`. A tabela `RAW_TAXI_ZONES` mantém a cópia bruta para conferência. Ao atualizar o lookup, sincronize a seed com a mesma versão do arquivo.
 
+O [roteiro de profiling](docs/data-quality/trip-data-profiling.md#roteiro-de-profiling) reúne as 14 etapas, as consultas de reprodução e as decisões de negócio e os resultados simulados.
+
+### Qualidade financeira
+
+A staging preserva a diferença entre taxa estadual de congestionamento (NYS) nula e zero informado. O teste de completude permite ausência apenas em Flex Fare. As [macros financeiras](transform/macros/fees_and_tolls.sql) implementam A+ e a estratégia 4 na análise 08. O [contrato financeiro](docs/data-quality/trip-data-profiling.md#contrato-financeiro-aprovado) define a futura publicação de `total_fees_and_tolls` e o cálculo agregado de `fees_coverage_pct`. Quando a soma não concilia, a corrida permanece disponível para as demais métricas.
+
 ## Licença
 
 [MIT](LICENSE)

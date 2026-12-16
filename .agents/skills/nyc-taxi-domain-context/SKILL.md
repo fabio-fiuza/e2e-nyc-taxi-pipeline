@@ -65,7 +65,7 @@ Contexto oficial de negócio para modelagem dos dados públicos de corridas de t
 | `tip_amount`            | `FLOAT`           | `tip_amount`                   | `NUMERIC(18, 2)`       |
 | `tolls_amount`          | `FLOAT`           | `tolls_amount`                 | `NUMERIC(18, 2)`       |
 | `improvement_surcharge` | `FLOAT`           | `improvement_surcharge_amount` | `NUMERIC(18, 2)`       |
-| `congestion_surcharge`  | `FLOAT`           | `congestion_surcharge_amount`  | `NUMERIC(18, 2)`       |
+| `congestion_surcharge`  | `FLOAT`           | `congestion_surcharge_amount`  | `NUMERIC(18, 2)` anulável |
 | `airport_fee`           | `FLOAT`           | `airport_fee_amount`           | `NUMERIC(18, 2)`       |
 | `cbd_congestion_fee`    | `FLOAT`           | `cbd_congestion_fee_amount`    | `NUMERIC(18, 2)`       |
 | `total_amount`          | `FLOAT`           | `total_amount`                 | `NUMERIC(18, 2)`       |
@@ -169,9 +169,11 @@ Tradução oficial dos códigos numéricos da origem para criação de `seeds/` 
 - Valores nulos na coluna `rate_code_id` devem ser mapeados como `99` (`Null/Unknown`).
 - Valores nulos na coluna `payment_type_id` devem ser mapeados como `5` (`Unknown`).
 - Valores nulos na coluna `store_and_fwd_flag` devem ser mapeados como `u` (`Unknown`).
-- Valores nulos nas colunas de taxas, pedágios e adicionais (`extra_amount`, `mta_tax_amount`, `tip_amount`, `tolls_amount`, `improvement_surcharge_amount`, `congestion_surcharge_amount`, `airport_fee_amount` e `cbd_congestion_fee_amount`) devem ser mapeados como `0`.
+- Valores nulos nas colunas de taxas, pedágios e adicionais (`extra_amount`, `mta_tax_amount`, `tip_amount`, `tolls_amount`, `improvement_surcharge_amount`, `airport_fee_amount` e `cbd_congestion_fee_amount`) devem ser mapeados como `0`.
 - Valores nulos nas colunas `fare_amount` e `total_amount` devem ser mantidos como `null`.
+- Preservar nulos e zeros originais de `congestion_surcharge_amount` (NYS). O teste `assert_nys_missing_only_for_flex_fare` falha para NYS nula fora de Flex Fare, inclusive quando o pagamento é nulo. Aceitar NYS informada em Flex Fare. Manter o tratamento de CBD separado.
 - Preservar `passenger_count` como recebido, sem imputação. O teste singular `assert_passenger_count_missing_only_for_flex_fare` deve falhar se a contagem estiver nula e `payment_type_id` for diferente de `'0'` ou nulo. Flex Fare aceita contagem informada.
+- Preservar a distância tipada, inclusive zeros e extremos, na staging e na geração de `trip_id`.
 - Gerar chave substituta (`trip_id`) via `dbt_utils.generate_surrogate_key` **após** a tipagem (`CAST`) e o tratamento de nulos (`COALESCE`), combinando `vendor_id`, `pickup_at`, `dropoff_at`, `pickup_location_id`, `dropoff_location_id`, `trip_distance_miles` e `total_amount`.
 
 #### `stg_nyc_taxi__zones.sql`
@@ -196,17 +198,20 @@ Aplicar `not_null` com severidade `error` ao `trip_id` nas três camadas. Em `st
 - Validar o embarque pelo mês do arquivo. Usar `var('trip_date_tolerance_days')` do dbt (padrão de 7 dias corridos) em ambas as extremidades. Incluir o instante inicial de `source_month` menos a tolerância e excluir o instante inicial do mês seguinte mais a tolerância. Permitir viradas de ano sem exigir igualdade de anos. O calendário analítico de embarque segue `pickup_at`.
 - Registros onde `dropoff_at <= pickup_at` devem ser removidos.
 - Registros com corridas de duração menor que **1 minuto** ou maior que **3 horas / 180 minutos** devem ser removidos.
-- Remover corridas com `trip_distance_miles <= 0`.
-- Para passageiros, manter apenas `passenger_count > 0 OR (passenger_count IS NULL AND payment_type_id = '0')`. Excluir zero e negativos em todas as modalidades. Investigar nulos fora de Flex Fare. Aplicar os demais filtros também às viagens Flex Fare.
-- Reavaliar os pares de `trip_id` após esses filtros. A simulação que excluía todos os nulos de passageiros não representa a regra vigente.
+- **Distância e velocidade (opção B das análises 05 e 06).** Aplicar a [regra unificada](../../../docs/data-quality/trip-data-profiling.md#decisões-de-negócio) a todos os fornecedores e pagamentos elegíveis. Após validar a duração, usar `duration_us = datediff(microsecond, pickup_at, dropoff_at)`. Comparar antes de arredondar ou substituir a distância.
+  - Excluir distâncias negativas. Manter distâncias positivas com velocidade até 100 mph, inclusive, sem teto de milhas.
+  - Para distância zero ou velocidade superior a 100 mph (`trip_distance_miles * 3600000000 > 100 * duration_us`), manter somente se ambas as zonas estiverem identificadas no cadastro TLC, forem distintas e nenhuma for nula, `264` ou `265`. Excluir os demais casos desse grupo.
+  - Nas exceções mantidas, definir `trip_distance_miles` e `avg_speed_mph` como `NULL`. Preservar horários, duração, valores e `trip_id` da staging. Não imputar milhas nem recalcular a chave.
+- **Passageiros (opção C da [07](../../../docs/data-quality/trip-data-profiling.md#decisões-de-negócio)).** Validar a contagem original antes de saneá-la. Excluir negativos. Aceitar nulos de origem apenas em Flex Fare (`payment_type_id = '0'`). A ausência fora de Flex Fare continua sendo falha na staging.
+- Preservar valores de 1 a 6. Para zero ou acima de 6, manter a corrida e converter somente `passenger_count` em `NULL`, em qualquer modalidade. Não imputar passageiros nem exigir zonas distintas por causa da ocupação. Aplicar os demais filtros, inclusive a opção B de distância e velocidade, de forma independente.
 - Registros com disputas ou erros de taxímetro onde `fare_amount IS NULL`, `fare_amount <= 0`, `total_amount IS NULL` ou `total_amount <= 0` devem ser removidos.
 - Registros com `payment_type_id IN ('3', '4', '6')` (`No charge`, `Dispute`, `Voided trip`) devem ser removidos.
 
-**2. Verificar as chaves após os filtros.**
+**2. Deduplicar após os filtros, usando os valores originais da staging para comparar as viagens.**
 
-- Contar as ocorrências de cada `trip_id` entre as linhas válidas. Preservar as chaves únicas.
-- Para chaves repetidas, consolidar linhas idênticas. Se os atributos divergirem, investigar e documentar uma regra de prioridade de negócio antes de escolher uma linha. Usar ordenação determinística com desempate estável sobre os atributos restantes. Sem critério aprovado, sinalizar a falha de unicidade e evitar uma escolha arbitrária.
-- Manter os sete atributos de `trip_id` definidos na staging. Não incorporar números de sequência para mascarar repetições.
+- Classificar os grupos sobre a mesma população elegível antes de retirar linhas. Preservar o `trip_id` de sete campos e o registro escolhido inteiro. Não criar outra chave nem combinar valores de ocorrências diferentes.
+- **1B.** Em pares de mesmo `trip_id` com exatamente uma linha Flex Fare, manter a outra. Isso preserva o total e amplia a cobertura de ocupação e taxas. Sinalizar chaves repetidas fora desse padrão e bloquear a publicação se a unicidade falhar.
+- **3C.** Agrupar por fornecedor, horários, zonas e distância original. Somente se houver exatamente duas linhas, mesma tarifa base, totais distintos e pagamentos Flex Fare e cartão, manter o cartão. Preservar os demais IDs distintos e sinalizar os pares não resolvidos para revisão. A prioridade é analítica e não confirma a cobrança efetiva.
 
 **3. Calcular chaves e métricas sobre as corridas válidas, com uma linha por `trip_id`.**
 
@@ -214,11 +219,12 @@ Aplicar `not_null` com severidade `error` ao `trip_id` nas três camadas. Em `st
 - Deve ser criada a chave `dropoff_date_key` referenciando `dim_dates.date_key`.
 - Deve ser criada a chave `pickup_hour_id` referenciando `dim_hours.hour_id`.
 - Deve ser criada a chave `dropoff_hour_id` referenciando `dim_hours.hour_id`.
-- Deve ser criado a coluna `trip_duration_minutes` a partir da fórmula `(dropoff_at - pickup_at) / 60`.
-- Deve ser criado a coluna `avg_speed_mph` a partir da fórmula `trip_distance_miles / (trip_duration_minutes / 60)`.
-- Deve ser criado a coluna `tip_percentage` a partir da fórmula `(tip_amount / fare_amount) * 100`.
-- Deve ser criado a coluna `driver_gross_revenue` a partir da fórmula `fare_amount + tip_amount`.
-- Deve ser criado a coluna `total_fees_and_tolls` a partir da fórmula `extra_amount + mta_tax_amount + tolls_amount + improvement_surcharge_amount + congestion_surcharge_amount + airport_fee_amount + cbd_congestion_fee_amount`.
+- Calcular `trip_duration_minutes = duration_us / 60000000` e `avg_speed_mph = trip_distance_miles * 3600000000 / duration_us` com a distância saneada. Arredondar apenas na saída.
+- **2.1D.** Manter `tip_amount` e `tip_percentage = 100 * tip_amount / fare_amount` sem teto. Apresentar mediana e percentual ponderado (`100 * sum(tip_amount) / nullif(sum(fare_amount), 0)`) por pagamento.
+- **2.2C.** Publicar `estimated_driver_gross_revenue = fare_amount + tip_amount` se a soma não superar `total_amount + 0.01`. Caso contrário, anular apenas a receita estimada. Usar os componentes originais na conciliação das taxas.
+- **Taxas e pedágios — A+ e estratégia 4 da [08](../../../docs/data-quality/trip-data-profiling.md#decisões-de-negócio).** Usar as [macros financeiras](../../../transform/macros/fees_and_tolls.sql) após a deduplicação.
+  1. Calcular `fees_and_tolls_a_plus()` com os sete componentes extra, MTA, pedágios, melhoria, NYS, aeroporto e CBD. Usar zero para NYS ausente apenas na soma. Para fornecedor 1 em cartão ou dinheiro, omitir NYS e CBD da soma separada quando extra cobre ambas. Omitir também a taxa positiva de aeroporto se extra cobrir as três. Monitorar o padrão de US$ 0,75 sem regra adicional.
+  2. Aplicar `reconciled_fees_and_tolls('fees_plus')` em todas as modalidades. Publicar somente se o candidato for não negativo, pelo menos igual aos pedágios e `abs(total_amount - fare_amount - tip_amount - fees_plus) <= 0.01`. Caso contrário, definir apenas `total_fees_and_tolls` como `NULL`. Preservar a corrida e os valores registrados. O resíduo serve apenas à auditoria.
 
 ---
 
@@ -256,16 +262,37 @@ Aplicar `not_null` com severidade `error` ao `trip_id` nas três camadas. Em `st
 | `dropoff_hour_id`       | `VARCHAR`        | FK -> `dim_hours`              | Hora do desembarque para análise de período/tarifa.      |
 | `pickup_at`             | `TIMESTAMP_NTZ`  | Atributo temporal (`not_null`) | Data e hora do embarque.                                 |
 | `dropoff_at`            | `TIMESTAMP_NTZ`  | Atributo temporal (`not_null`) | Data e hora do desembarque.                              |
-| `passenger_count`       | `INTEGER`        | Métrica                        | Quantidade informada, nula apenas para Flex Fare. |
-| `trip_distance_miles`   | `NUMERIC(18, 2)` | Métrica                        | Distância percorrida em milhas.                          |
-| `trip_duration_minutes` | `NUMERIC(18, 2)` | Métrica calculada              | Duração total da corrida em minutos.                     |
-| `avg_speed_mph`         | `NUMERIC(18, 2)` | Métrica calculada              | Velocidade média em milhas por hora.                     |
+| `passenger_count`       | `INTEGER`        | Métrica anulável               | De 1 a 6 ou NULL se a ocupação for desconhecida. |
+| `trip_distance_miles`   | `NUMERIC(18, 2)` | Métrica anulável | Milhas positivas ou NULL nas exceções da opção B. |
+| `trip_duration_minutes` | `NUMERIC(18, 2)` | Métrica calculada (`not_null`) | De 1 a 180 minutos, inclusive nas exceções. |
+| `avg_speed_mph`         | `NUMERIC(18, 2)` | Métrica calculada anulável | Até 100 mph, nula se e somente se a distância for nula. |
 | `fare_amount`           | `NUMERIC(18, 2)` | Métrica financeira             | Valor da tarifa base.                                    |
 | `tip_amount`            | `NUMERIC(18, 2)` | Métrica financeira             | Valor da gorjeta.                                        |
 | `tip_percentage`        | `NUMERIC(18, 2)` | Métrica calculada              | Percentual da gorjeta sobre a tarifa base.               |
-| `total_fees_and_tolls`  | `NUMERIC(18, 2)` | Métrica calculada              | Soma de impostos, taxas e pedágios.                      |
-| `driver_gross_revenue`  | `NUMERIC(18, 2)` | Métrica calculada              | Receita bruta do motorista (`fare_amount + tip_amount`). |
+| `total_fees_and_tolls`  | `NUMERIC(18, 2)` | Métrica calculada anulável     | A+ conciliada pela estratégia 4 ou NULL. |
+| `estimated_driver_gross_revenue` | `NUMERIC(18, 2)` | Métrica anulável | Estimativa de tarifa mais gorjeta, sujeita à regra 2.2C. |
 | `total_amount`          | `NUMERIC(18, 2)` | Métrica financeira             | Valor total cobrado do passageiro.                       |
+
+#### Contrato das métricas de viagem
+
+Em `int_trips_validated` e `fct_trips`, validar a nulidade conjunta de distância e velocidade. Exigir zonas distintas e identificadas quando ambas forem nulas. Uma velocidade positiva muito baixa pode arredondar para 0,00 mph.
+
+Em `int_trips_validated` e `fct_trips`, aceitar `passenger_count IS NULL OR passenger_count BETWEEN 1 AND 6`. Não reaplicar o teste de nulos da staging após o saneamento. Validar a cobertura e as métricas com uma linha por `trip_id`.
+
+Incluir corridas com ocupação ou distância desconhecida em volume, valores e duração. Para velocidade, distância e receita por milha, considerar somente distâncias positivas em ambos os termos de cada razão. Para média e soma de passageiros informados, usar apenas contagens conhecidas, sem substituir nulos por zero. Uma métrica que depende dos dois atributos requer ambos disponíveis.
+
+Em `int_trips_validated`, conferir o piso dos pedágios antes de projetar a fato. Em ambas as camadas, testar que taxas publicadas são não negativas e conciliam até um centavo. Manter zeros válidos, excluir nulos das somas e médias de taxas e publicar a cobertura por fornecedor e pagamento. Sem taxas conciliadas, a soma é nula.
+
+Calcular as coberturas como indicadores agregados sobre todas as corridas válidas e deduplicadas do recorte, antes dos filtros específicos das métricas. Não armazenar percentuais por corrida nem fazer média de percentuais entre grupos.
+
+| Indicador | Fórmula |
+| --- | --- |
+| `passenger_coverage_pct` | `100.0 * count(passenger_count) / nullif(count(*), 0)` |
+| `driver_revenue_coverage_pct` | `100.0 * count(estimated_driver_gross_revenue) / nullif(count(*), 0)` |
+| `fees_coverage_pct` | `100.0 * count(total_fees_and_tolls) / nullif(count(*), 0)` |
+| `distance_coverage_pct` | `100.0 * count(trip_distance_miles) / nullif(count(*), 0)` |
+
+Se o recorte estiver vazio, retornar `NULL`. Se houver corridas, mas nenhuma contagem válida, a cobertura de passageiros é 0% e a média de ocupação é `NULL`.
 
 ### Contratos das Dimensões (`marts`)
 
