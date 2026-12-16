@@ -1,0 +1,125 @@
+version: 2
+
+models:
+  - name: stg_nyc_taxi__yellow_trips
+    description: "Uma linha por registro de corrida da TLC, conforme a origem RAW_TAXI_TRIPS."
+    columns:
+      - name: trip_id
+        description: Chave calculada após a padronização. Duplicatas são mantidas até a camada intermediate.
+        tests:
+          - not_null
+          - unique:
+              config:
+                severity: warn
+      - name: vendor_id
+        description: Fornecedor do taxímetro.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['-1', '1', '2', '6', '7']
+      - name: rate_code_id
+        description: Código da tarifa aplicada.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['1', '2', '3', '4', '5', '6', '99']
+      - name: pickup_location_id
+        description: Código da zona de embarque.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('zones')
+                field: LocationID
+      - name: dropoff_location_id
+        description: Código da zona de desembarque.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('zones')
+                field: LocationID
+      - name: payment_type_id
+        description: Forma de pagamento.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['0', '1', '2', '3', '4', '5', '6']
+      - name: store_and_fwd_flag
+        description: Indicador de transmissão posterior da corrida.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['y', 'n', 'u']
+      - name: passenger_count
+        description: Quantidade de passageiros.
+      - name: trip_distance_miles
+        description: Distância percorrida em milhas.
+      - name: fare_amount
+        description: Tarifa do taxímetro em dólares.
+      - name: extra_amount
+        description: Adicionais em dólares.
+        tests:
+          - not_null
+      - name: mta_tax_amount
+        description: Taxa da MTA em dólares.
+        tests:
+          - not_null
+      - name: tip_amount
+        description: Gorjeta registrada em dólares.
+        tests:
+          - not_null
+      - name: tolls_amount
+        description: Pedágios em dólares.
+        tests:
+          - not_null
+      - name: improvement_surcharge_amount
+        description: Taxa de melhoria em dólares.
+        tests:
+          - not_null
+      - name: congestion_surcharge_amount
+        description: Taxa de congestionamento em dólares.
+        tests:
+          - not_null
+      - name: airport_fee_amount
+        description: Taxa aeroportuária em dólares.
+        tests:
+          - not_null
+      - name: cbd_congestion_fee_amount
+        description: Taxa de congestionamento do distrito central em dólares.
+        tests:
+          - not_null
+      - name: total_amount
+        description: Total da corrida em dólares.
+      - name: pickup_at
+        description: Data e hora local de embarque.
+        tests:
+          - not_null
+      - name: dropoff_at
+        description: Data e hora local de desembarque.
+        tests:
+          - not_null
+  - name: stg_nyc_taxi__zones
+    description: "Uma linha por zona da TLC, conforme a origem seed zones."
+    columns:
+      - name: location_id
+        description: Identificador da zona da TLC.
+        tests:
+          - not_null
+          - unique
+      - name: borough
+        description: Distrito da zona.
+        tests:
+          - not_null
+      - name: zone
+        description: Nome da zona.
+        tests:
+          - not_null
+      - name: service_zone
+        description: Categoria de serviço da zona.
+        tests:
+          - not_null

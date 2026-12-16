@@ -1,0 +1,73 @@
+version: 2
+
+sources:
+  - name: nyc_taxi
+    database: "{{ target.database }}"
+    schema: RAW
+    description: Dados da NYC TLC carregados do S3 pelo Snowflake.
+    tables:
+      - name: yellow_tripdata
+        identifier: RAW_TAXI_TRIPS
+        description: "Uma linha por registro de corrida da TLC em RAW_TAXI_TRIPS."
+        columns:
+          - name: VendorID
+            description: Fornecedor do taxímetro.
+          - name: RatecodeID
+            description: Código da tarifa aplicada.
+          - name: PULocationID
+            description: Código da zona de embarque.
+          - name: DOLocationID
+            description: Código da zona de desembarque.
+          - name: payment_type
+            description: Forma de pagamento.
+          - name: store_and_fwd_flag
+            description: Indicador de transmissão posterior da corrida.
+          - name: passenger_count
+            description: Quantidade de passageiros.
+          - name: trip_distance
+            description: Distância percorrida em milhas.
+          - name: fare_amount
+            description: Tarifa do taxímetro em dólares.
+          - name: extra
+            description: Adicionais em dólares.
+          - name: mta_tax
+            description: Taxa da MTA em dólares.
+          - name: tip_amount
+            description: Gorjeta registrada em dólares.
+          - name: tolls_amount
+            description: Pedágios em dólares.
+          - name: improvement_surcharge
+            description: Taxa de melhoria em dólares.
+          - name: congestion_surcharge
+            description: Taxa de congestionamento em dólares.
+          - name: Airport_fee
+            description: Taxa aeroportuária em dólares.
+          - name: cbd_congestion_fee
+            description: Taxa de congestionamento do distrito central em dólares.
+          - name: total_amount
+            description: Total da corrida em dólares.
+          - name: tpep_pickup_datetime
+            description: Data e hora local de embarque.
+          - name: tpep_dropoff_datetime
+            description: Data e hora local de desembarque.
+          - name: source_filename
+            description: Caminho do arquivo no S3.
+          - name: loaded_at
+            description: Início da leitura pelo Snowflake.         
+      - name: zones
+        identifier: RAW_TAXI_ZONES
+        description: "Uma linha por zona da TLC em RAW_TAXI_ZONES."
+        columns:
+          - name: LocationID
+            description: Identificador da zona da TLC.
+            tests: [unique, not_null]
+          - name: Borough
+            description: Distrito da zona.
+          - name: Zone
+            description: Nome da zona.
+          - name: service_zone
+            description: Categoria de serviço da zona.
+          - name: source_filename
+            description: Caminho do arquivo no S3.
+          - name: loaded_at
+            description: Início da leitura pelo Snowflake.

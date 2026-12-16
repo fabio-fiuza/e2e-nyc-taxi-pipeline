@@ -32,3 +32,6 @@ seeds:
   transform:
     +schema: STAGING
     +quote_columns: false
+    zones:
+      +column_types:
+        LocationID: varchar

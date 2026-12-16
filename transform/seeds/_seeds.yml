@@ -1,0 +1,15 @@
+version: 2
+
+seeds:
+  - name: zones
+    description: "Cadastro oficial da TLC, uma linha por zona, importado de taxi_zone_lookup.csv."
+    columns:
+      - name: LocationID
+        description: Código da zona na TLC.
+        tests: [unique, not_null]
+      - name: Borough
+        description: Distrito original.
+      - name: Zone
+        description: Nome original da zona.
+      - name: service_zone
+        description: Categoria de serviço original.
