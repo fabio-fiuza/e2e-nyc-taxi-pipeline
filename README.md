@@ -10,6 +10,7 @@ O Python ingere o cadastro de zonas e um mês de corridas por execução e grava
 | --- | --- |
 | [`ingestion/`](ingestion/) | Script de ingestão, dependências em `pyproject.toml` e versões resolvidas em `uv.lock`. |
 | [`infra/`](infra/) | Scripts SQL para criar os objetos do Snowflake e carregar as corridas. |
+| [`transform/`](transform/README.md) | Projeto dbt com seeds, modelos e testes. |
 | `.agents/` | Dicionário de dados e especificações de ingestão e modelagem do projeto. |
 
 ## Pré-requisitos
@@ -62,7 +63,7 @@ Execute os scripts na ordem abaixo no Snowsight com a role `SYSADMIN`. Se os obj
 | Script | Função |
 | --- | --- |
 | [`01_create_warehouse.sql`](infra/01_create_warehouse.sql) | Cria `NYC_TAXI_WH` como X-Small, inicialmente suspenso, com retomada automática e suspensão após 60 segundos de inatividade. |
-| [`02_create_database_and_schema.sql`](infra/02_create_database_and_schema.sql) | Cria o banco `NYC_TAXI_DB` e os schemas `RAW`, `STAGING`, `INTERMEDIATE` e `MARTS`. |
+| [`02_create_database_and_schema.sql`](infra/02_create_database_and_schema.sql) | Cria o banco `NYC_TAXI_DB` e os schemas `RAW`, `SEEDS`, `STAGING`, `INTERMEDIATE` e `MARTS`. |
 | [`03_create_stage_and_file_format.sql`](infra/03_create_stage_and_file_format.sql) | Cria os formatos Parquet e CSV e os stages `NYC_TAXI_YELLOW_STAGE` e `NYC_TAXI_ZONES_STAGE`. Cada `LIST` verifica o acesso ao respectivo prefixo. |
 | [`04_create_table.sql`](infra/04_create_table.sql) | Cria `RAW_TAXI_TRIPS` e `RAW_TAXI_ZONES` no schema `NYC_TAXI_DB.RAW`. |
 | [`05_load_yellow_tripdata.sql`](infra/05_load_yellow_tripdata.sql) | Carrega no RAW os Parquets elegíveis de todos os anos e meses disponíveis no stage. |
@@ -103,17 +104,18 @@ ALTER STAGE NYC_TAXI_DB.RAW.NYC_TAXI_YELLOW_STAGE SET
 
 Se o stage funcional ainda estiver com o nome anterior, verifique os nomes existentes com `SHOW STAGES IN SCHEMA NYC_TAXI_DB.RAW;` e migre com `ALTER STAGE ... RENAME TO`. O nome de destino precisa estar livre.
 
-## Modelagem planejada
+## Modelagem com dbt
 
-As regras de negócio e os contratos de dados estão documentados na `.agents/`. Os modelos dbt, as seeds e a orquestração estão previstos.
+As regras de negócio e os contratos de dados estão documentados na `.agents/`. As seeds e as views de staging estão implementadas. Intermediate e marts são as próximas camadas previstas.
 
 | Camada | Escopo |
 | --- | --- |
+| Seeds | Carregar os cinco CSVs de referência no schema `SEEDS`. |
 | Staging | Declarar a fonte lógica `source('nyc_taxi', 'yellow_tripdata')` com o identificador físico `RAW_TAXI_TRIPS`, padronizar nomes e tipos e gerar `trip_id`. |
 | Intermediate | Validar as corridas, calcular métricas derivadas e manter uma linha por `trip_id` em `int_trips_validated`. |
 | Marts | Construir `fct_trips` no grão de uma corrida válida e as dimensões de datas, zonas, fornecedores, tarifas, tipos de pagamento e horas. |
 
-O `trip_id` está previsto como uma chave substituta gerada por `dbt_utils.generate_surrogate_key` após a tipagem e o tratamento de nulos. A chave combina fornecedor, datas de embarque e desembarque, zonas de origem e destino, distância e valor total. Para a futura seed, copie o CSV oficial para `seeds/zones.csv` no projeto dbt, sem as colunas de auditoria. Execute `dbt seed --select zones` e use `{{ ref('zones') }}` em `stg_nyc_taxi__zones`. A tabela `RAW_TAXI_ZONES` mantém a cópia bruta para conferência. Ao atualizar o lookup, sincronize a seed com a mesma versão do arquivo.
+O `trip_id` é uma chave substituta gerada por `dbt_utils.generate_surrogate_key` após a tipagem e o tratamento de nulos. A chave combina fornecedor, datas de embarque e desembarque, zonas de origem e destino, distância e valor total. A view `STAGING.STG_NYC_TAXI__ZONES` usa `{{ ref('zones') }}` para ler `SEEDS.ZONES`. A tabela `RAW_TAXI_ZONES` mantém a cópia bruta para conferência. Ao atualizar o lookup, sincronize a seed com a mesma versão do arquivo.
 
 ## Licença
 

@@ -1,0 +1,25 @@
+hour_id,day_period,tariff_type
+00,Night,Overnight
+01,Night,Overnight
+02,Night,Overnight
+03,Night,Overnight
+04,Night,Overnight
+05,Night,Overnight
+06,Morning,Standard
+07,Morning,Standard
+08,Morning,Standard
+09,Morning,Standard
+10,Morning,Standard
+11,Morning,Standard
+12,Afternoon,Standard
+13,Afternoon,Standard
+14,Afternoon,Standard
+15,Afternoon,Standard
+16,Afternoon,Rush Hour
+17,Afternoon,Rush Hour
+18,Evening,Rush Hour
+19,Evening,Rush Hour
+20,Evening,Overnight
+21,Evening,Overnight
+22,Night,Overnight
+23,Night,Overnight

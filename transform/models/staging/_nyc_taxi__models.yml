@@ -15,16 +15,18 @@ models:
         description: Fornecedor do taxímetro.
         tests:
           - not_null
-          - accepted_values:
+          - relationships:
               arguments:
-                values: ['-1', '1', '2', '6', '7']
+                to: ref('vendors')
+                field: vendor_id
       - name: rate_code_id
         description: Código da tarifa aplicada.
         tests:
           - not_null
-          - accepted_values:
+          - relationships:
               arguments:
-                values: ['1', '2', '3', '4', '5', '6', '99']
+                to: ref('rate_codes')
+                field: rate_code_id
       - name: pickup_location_id
         description: Código da zona de embarque.
         tests:
@@ -45,9 +47,10 @@ models:
         description: Forma de pagamento.
         tests:
           - not_null
-          - accepted_values:
+          - relationships:
               arguments:
-                values: ['0', '1', '2', '3', '4', '5', '6']
+                to: ref('payment_types')
+                field: payment_type_id
       - name: store_and_fwd_flag
         description: Indicador de transmissão posterior da corrida.
         tests:

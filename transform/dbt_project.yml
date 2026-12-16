@@ -30,8 +30,20 @@ models:
 
 seeds:
   transform:
-    +schema: STAGING
+    +schema: SEEDS
     +quote_columns: false
     zones:
       +column_types:
         LocationID: varchar
+    vendors:
+      +column_types:
+        vendor_id: varchar
+    rate_codes:
+      +column_types:
+        rate_code_id: varchar
+    payment_types:
+      +column_types:
+        payment_type_id: varchar
+    hours:
+      +column_types:
+        hour_id: varchar
