@@ -19,7 +19,7 @@ standardized as (
         coalesce(tip_amount, 0)::numeric(18, 2) as tip_amount,
         coalesce(tolls_amount, 0)::numeric(18, 2) as tolls_amount,
         coalesce(improvement_surcharge, 0)::numeric(18, 2) as improvement_surcharge_amount,
-        coalesce(congestion_surcharge, 0)::numeric(18, 2) as congestion_surcharge_amount,
+        congestion_surcharge::numeric(18, 2) as congestion_surcharge_amount,
         coalesce(airport_fee, 0)::numeric(18, 2) as airport_fee_amount,
         coalesce(cbd_congestion_fee, 0)::numeric(18, 2) as cbd_congestion_fee_amount,
         total_amount::numeric(18, 2) as total_amount,
