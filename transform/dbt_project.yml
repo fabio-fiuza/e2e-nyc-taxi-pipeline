@@ -1,10 +1,16 @@
 name: transform
+version: "1.0.0"
+config-version: 2
 
 profile: transform
 
-seed-paths: ["seeds"]
 model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
 macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
 clean-targets:
   - "target"
   - "dbt_packages"
@@ -13,8 +19,16 @@ models:
   transform:
     +static_analysis: strict
     staging:
+      +schema: STAGING
       +materialized: view
     intermediate:
+      +schema: INTERMEDIATE
       +materialized: table
     marts:
+      +schema: MARTS
       +materialized: table
+
+seeds:
+  transform:
+    +schema: STAGING
+    +quote_columns: false
