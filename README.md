@@ -106,7 +106,7 @@ Se o stage funcional ainda estiver com o nome anterior, verifique os nomes exist
 
 ## Modelagem com dbt
 
-As regras de negócio e os contratos de dados estão documentados na `.agents/`. As seeds e as views de staging estão implementadas. Intermediate e marts são as próximas camadas previstas.
+As regras de negócio e os contratos de dados estão documentados na `.agents/`. O projeto inclui seeds, views de staging e a tabela de viagens validadas na intermediate. A camada de marts publica um esquema estrela para análise.
 
 | Camada | Escopo |
 | --- | --- |
@@ -119,9 +119,40 @@ O `trip_id` é uma chave substituta gerada por `dbt_utils.generate_surrogate_key
 
 O [roteiro de profiling](docs/data-quality/trip-data-profiling.md#roteiro-de-profiling) reúne as 14 etapas, as consultas de reprodução e as decisões de negócio e os resultados simulados.
 
+### Viagens validadas
+
+O modelo privado [int_trips_validated](transform/models/intermediate/int_trips_validated.sql) materializa uma tabela em `NYC_TAXI_DB.INTERMEDIATE`. Com as seeds e a staging atualizadas, execute na pasta `transform/`.
+
+```sh
+uv run --env-file ../.env dbt build --select int_trips_validated
+```
+
+A [seleção de viagens](transform/macros/trip_profiling.sql) é compartilhada com as análises 13 e 14. A tabela mantém uma linha por `trip_id`, datas em `YYYYMMDD` e horas em `HH24`. O mês de origem e os pedágios permitem auditar a janela temporal e as taxas. Os testes verificam a unicidade da chave e os [contratos das métricas](transform/tests/assert_int_trips_validated_contract.sql). As coberturas são calculadas por recorte, depois da deduplicação.
+
+### Esquema estrela e consumo no Streamlit
+
+Os [modelos de marts](transform/models/marts/) ficam diretamente em um único diretório porque há um domínio. O dbt recria sete tabelas em `NYC_TAXI_DB.MARTS`, sem clustering explícito. Os [contratos](transform/models/marts/_marts__models.yml) fixam as colunas e os tipos. Com a intermediate e as referências atualizadas, execute em `transform/`.
+
+```sh
+uv run --env-file ../.env dbt build --select marts
+```
+
+A [fato](transform/models/marts/fct_trips.sql) mantém uma linha por `trip_id` e reutiliza os cálculos da intermediate. O mês do arquivo e o pedágio isolado ficam na intermediate para auditoria. As dimensões usam chaves naturais e SCD tipo 1. Ao corrigir um nome, o novo valor aparece também nas consultas de viagens antigas.
+
+| Dimensão | Chaves na fato | Uso |
+| --- | --- | --- |
+| `dim_dates` | `pickup_date_key`, `dropoff_date_key` | Uma linha por dia de 1º de janeiro do ano do primeiro embarque até 31 de dezembro do ano do último desembarque. Segunda-feira vale 1 e domingo vale 7. |
+| `dim_hours` | `pickup_hour_id`, `dropoff_hour_id` | 24 horas de 00 a 23. A faixa tarifária é indicativa. |
+| `dim_zones` | `pickup_location_id`, `dropoff_location_id` | Origem e destino da viagem. |
+| `dim_vendors` | `vendor_id` | Fornecedor do taxímetro. |
+| `dim_rate_codes` | `rate_code_id` | Tarifa aplicada. |
+| `dim_payment_types` | `payment_type_id` | Forma de pagamento. |
+
+O BI planejado em Streamlit poderá consultar cada dimensão compartilhada duas vezes com aliases para embarque e desembarque. Calcule as coberturas de passageiros, distância, taxas e receita estimada no recorte filtrado com `100.0 * count(coluna) / nullif(count(*), 0)`. Preserve as corridas com medidas desconhecidas no denominador.
+
 ### Qualidade financeira
 
-A staging preserva a diferença entre taxa estadual de congestionamento (NYS) nula e zero informado. O teste de completude permite ausência apenas em Flex Fare. As [macros financeiras](transform/macros/fees_and_tolls.sql) implementam A+ e a estratégia 4 na análise 08. O [contrato financeiro](docs/data-quality/trip-data-profiling.md#contrato-financeiro-aprovado) define a futura publicação de `total_fees_and_tolls` e o cálculo agregado de `fees_coverage_pct`. Quando a soma não concilia, a corrida permanece disponível para as demais métricas.
+A staging preserva a diferença entre taxa estadual de congestionamento (NYS) nula e zero informado. O teste de completude permite ausência apenas em Flex Fare. As [macros financeiras](transform/macros/fees_and_tolls.sql) implementam A+ e a estratégia 4 na análise 08 e na intermediate. O [contrato financeiro](docs/data-quality/trip-data-profiling.md#contrato-financeiro-aprovado) define a publicação de `total_fees_and_tolls` e o cálculo agregado de `fees_coverage_pct`. Quando a soma não concilia, a corrida permanece disponível para as demais métricas.
 
 ## Licença
 

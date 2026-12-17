@@ -228,7 +228,11 @@ Aplicar `not_null` com severidade `error` ao `trip_id` nas três camadas. Em `st
 
 ---
 
-## 3. Modelo Dimensional Esperado (`marts`)
+## 3. Modelo Dimensional (`marts`)
+
+Manter as sete tabelas públicas com contratos obrigatórios diretamente em `transform/models/marts/`, sem subpasta de domínio nem clustering explícito. Recriar as dimensões com chaves naturais e atributos atuais (SCD tipo 1). A fato preserva o `trip_id` calculado e exclui `source_month` e `tolls_amount`, usados na auditoria da intermediate.
+
+No Streamlit planejado, usar aliases para consultar a mesma dimensão de zonas, datas ou horas nos papéis de embarque e desembarque. Calcular as quatro coberturas no recorte selecionado. A classificação horária é indicativa e não comprova cobrança.
 
 ### Visão Geral do Star Schema (`marts`)
 
@@ -300,14 +304,14 @@ Se o recorte estiver vazio, retornar `NULL`. Se houver corridas, mas nenhuma con
 
 | Coluna         | Tipo Snowflake | Papel / Regra                   | Descrição                                                                        |
 | :------------- | :------------- | :------------------------------ | :------------------------------------------------------------------------------- |
-| `date_key`     | `VARCHAR`      | PK (`unique`, `not_null`)       | Chave da data cobrindo do registro mais antigo ao mais recente da base validada. |
+| `date_key`     | `VARCHAR`      | PK (`unique`, `not_null`)       | YYYYMMDD de janeiro a dezembro dos anos completos entre o primeiro embarque e o último desembarque válidos. |
 | `full_date`    | `DATE`         | Atributo (`unique`, `not_null`) | Data calendário completa.                                                        |
 | `year`         | `INTEGER`      | Atributo (`not_null`)           | Ano calendário.                                                                  |
 | `quarter`      | `INTEGER`      | Atributo (`not_null`)           | Trimestre do ano.                                                                |
 | `month`        | `INTEGER`      | Atributo (`not_null`)           | Mês numérico.                                                                    |
 | `month_name`   | `VARCHAR`      | Atributo (`not_null`)           | Nome do mês.                                                                     |
 | `day`          | `INTEGER`      | Atributo (`not_null`)           | Dia do mês.                                                                      |
-| `weekday`      | `INTEGER`      | Atributo (`not_null`)           | Índice do dia da semana.                                                         |
+| `weekday`      | `INTEGER`      | Atributo (`not_null`)           | Dia ISO de 1 (segunda) a 7 (domingo).                                                         |
 | `weekday_name` | `VARCHAR`      | Atributo (`not_null`)           | Nome do dia da semana.                                                           |
 | `is_weekend`   | `BOOLEAN`      | Atributo (`not_null`)           | Indica se o dia corresponde a fim de semana.                                     |
 

@@ -1,6 +1,6 @@
 # Qualidade dos dados de Yellow Taxi
 
-Arquivos de janeiro a outubro de 2026. A simulação da intermediate mantém **36.257.436 registros** e **US$ 1.113.573.295,23** em `total_amount`. As consultas são de leitura. A staging preserva as ocorrências originais.
+Arquivos de janeiro a outubro de 2026. A tabela [int_trips_validated](../../transform/models/intermediate/int_trips_validated.sql) mantém **36.257.436 registros** e **US$ 1.113.573.295,23** em `total_amount`. As consultas são de leitura. A staging preserva as ocorrências originais.
 
 ## Decisões de negócio
 
@@ -25,7 +25,7 @@ Somar extra, MTA, pedágios, melhoria, NYS, aeroporto e CBD. Usar zero para NYS 
 
 Publicar `total_fees_and_tolls` se o resultado for não negativo, cobrir os pedágios e diferir de `total_amount - fare_amount - tip_amount` em até US$ 0,01. Usar os valores originais nessa verificação. Monitorar o padrão de US$ 0,75 sem correção adicional.
 
-## Resultado da simulação
+## Reconciliação da intermediate
 
 | Etapa | Linhas retiradas | Linhas restantes | Total registrado (US$) |
 | --- | ---: | ---: | ---: |
@@ -34,7 +34,7 @@ Publicar `total_fees_and_tolls` se o resultado for não negativo, cobrir os ped�
 | Mesmo ID (1B) | 87.953 | 36.554.869 | 1.122.430.024,46 |
 | Totais diferentes (3C) | 297.433 | 36.257.436 | 1.113.573.295,23 |
 
-As consultas 13 e 14 reconciliam em volume e valor. A 14 não encontrou IDs repetidos fora do padrão nem violações dos contratos verificados. As exclusões medem o efeito das regras sobre os registros disponíveis.
+Em 17/12/2026, a tabela materializada reproduziu o volume e o valor das consultas 13 e 14, além das quatro coberturas da 14. A 14 não encontrou IDs repetidos fora do padrão nem violações dos contratos verificados. As exclusões medem o efeito das regras sobre os registros disponíveis.
 
 | Indicador | Cobertura | Campo disponível |
 | --- | ---: | --- |
