@@ -148,7 +148,9 @@ A [fato](transform/models/marts/fct_trips.sql) mantém uma linha por `trip_id` e
 | `dim_rate_codes` | `rate_code_id` | Tarifa aplicada. |
 | `dim_payment_types` | `payment_type_id` | Forma de pagamento. |
 
-O BI planejado em Streamlit poderá consultar cada dimensão compartilhada duas vezes com aliases para embarque e desembarque. Calcule as coberturas de passageiros, distância, taxas e receita estimada no recorte filtrado com `100.0 * count(coluna) / nullif(count(*), 0)`. Preserve as corridas com medidas desconhecidas no denominador.
+O [BI planejado em Streamlit](docs/streamlit.md) poderá consultar cada dimensão compartilhada duas vezes com aliases para embarque e desembarque. Calcule as coberturas de passageiros, distância, taxas e receita estimada no recorte filtrado com `100.0 * count(coluna) / nullif(count(*), 0)`. Preserve as corridas com medidas desconhecidas no denominador.
+
+Os [contratos aprovados de demanda](docs/kpis/demanda.md) definem o período de embarque, os filtros e as comparações mensais para o Streamlit. A [proposta de indicadores financeiros](docs/kpis/financeiro.md) inclui cálculos e coberturas validados no Snowflake.
 
 ### Qualidade financeira
 
