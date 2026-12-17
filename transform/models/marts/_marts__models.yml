@@ -1,0 +1,255 @@
+version: 2
+
+models:
+  - name: dim_zones
+    description: Zona TLC para embarque e desembarque.
+    columns:
+      - name: location_id
+        data_type: varchar
+        description: "Identificador da zona TLC."
+        tests: [not_null, unique]
+      - name: borough
+        data_type: varchar
+        description: "Distrito administrativo de Nova York padronizado."
+        tests: [not_null]
+      - name: zone
+        data_type: varchar
+        description: "Nome específico da zona, bairro ou ponto de referência padronizado."
+        tests: [not_null]
+      - name: service_zone
+        data_type: varchar
+        description: "Categoria de operação tarifária da zona."
+        tests: [not_null]
+
+  - name: dim_vendors
+    description: Fornecedor do taxímetro.
+    columns:
+      - name: vendor_id
+        data_type: varchar
+        description: "Código do fornecedor do sistema de taxímetro."
+        tests: [not_null, unique]
+      - name: vendor_name
+        data_type: varchar
+        description: "Nome oficial do fornecedor ou rótulo de desconhecido."
+        tests: [not_null, unique]
+
+  - name: dim_payment_types
+    description: Modalidade de pagamento.
+    columns:
+      - name: payment_type_id
+        data_type: varchar
+        description: "Código do método de pagamento utilizado na corrida."
+        tests: [not_null, unique]
+      - name: payment_type_description
+        data_type: varchar
+        description: "Descrição oficial do método de pagamento TLC."
+        tests: [not_null]
+
+  - name: dim_rate_codes
+    description: Código de tarifa final.
+    columns:
+      - name: rate_code_id
+        data_type: varchar
+        description: "Código da tarifa final aplicada ao término da corrida."
+        tests: [not_null, unique]
+      - name: rate_code_description
+        data_type: varchar
+        description: "Descrição oficial do código de tarifa TLC."
+        tests: [not_null, unique]
+
+  - name: dim_hours
+    description: Hora local com período e classificação tarifária indicativa.
+    columns:
+      - name: hour_id
+        data_type: varchar
+        description: "Hora do dia no formato de dois dígitos."
+        tests: [not_null, unique]
+      - name: day_period
+        data_type: varchar
+        description: "Período do dia."
+        tests: [not_null]
+      - name: tariff_type
+        data_type: varchar
+        description: "Classificação tarifária por faixa horária"
+        tests: [not_null]
+
+  - name: dim_dates
+    description: Calendário de anos completos com semana ISO.
+    columns:
+      - name: date_key
+        data_type: varchar
+        description: "Data em YYYYMMDD para os anos completos cobertos pelas viagens."
+        tests: [not_null, unique]
+      - name: full_date
+        data_type: date
+        description: "Data calendário completa."
+        tests: [not_null, unique]
+      - name: year
+        data_type: integer
+        description: "Ano calendário."
+        tests: [not_null]
+      - name: quarter
+        data_type: integer
+        description: "Trimestre do ano."
+        tests: [not_null]
+      - name: month
+        data_type: integer
+        description: "Mês numérico."
+        tests: [not_null]
+      - name: month_name
+        data_type: varchar
+        description: "Nome do mês."
+        tests: [not_null]
+      - name: day
+        data_type: integer
+        description: "Dia do mês."
+        tests: [not_null]
+      - name: weekday
+        data_type: integer
+        description: "Dia ISO de 1 (segunda) a 7 (domingo)."
+        tests: [not_null]
+      - name: weekday_name
+        data_type: varchar
+        description: "Nome do dia da semana."
+        tests: [not_null]
+      - name: is_weekend
+        data_type: boolean
+        description: "Indica se o dia corresponde a fim de semana."
+        tests: [not_null]
+
+  - name: fct_trips
+    description: Uma linha por corrida válida e deduplicada.
+    columns:
+      - name: trip_id
+        data_type: varchar
+        description: "Identificador único da corrida."
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fct_trips')
+                field: trip_id
+      - name: vendor_id
+        data_type: varchar
+        description: "Código do fornecedor do taxímetro."
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_vendors')
+                field: vendor_id
+      - name: rate_code_id
+        data_type: varchar
+        description: "Código da tarifa aplicada."
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_rate_codes')
+                field: rate_code_id
+      - name: payment_type_id
+        data_type: varchar
+        description: "Código do método de pagamento."
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_payment_types')
+                field: payment_type_id
+      - name: pickup_location_id
+        data_type: varchar
+        description: "Zona TLC de embarque."
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_zones')
+                field: location_id
+      - name: dropoff_location_id
+        data_type: varchar
+        description: "Zona TLC de desembarque."
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_zones')
+                field: location_id
+      - name: pickup_date_key
+        data_type: varchar
+        description: "Data do embarque para análise calendária."
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_dates')
+                field: date_key
+      - name: dropoff_date_key
+        data_type: varchar
+        description: "Data do desembarque para análise calendária."
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_dates')
+                field: date_key
+      - name: pickup_hour_id
+        data_type: varchar
+        description: "Hora do embarque para análise de período/tarifa."
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_hours')
+                field: hour_id
+      - name: dropoff_hour_id
+        data_type: varchar
+        description: "Hora do desembarque para análise de período/tarifa."
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_hours')
+                field: hour_id
+      - name: pickup_at
+        data_type: timestamp_ntz
+        description: "Data e hora do embarque."
+        tests: [not_null]
+      - name: dropoff_at
+        data_type: timestamp_ntz
+        description: "Data e hora do desembarque."
+        tests: [not_null]
+      - name: passenger_count
+        data_type: integer
+        description: "De 1 a 6 ou NULL se a ocupação for desconhecida."
+      - name: trip_distance_miles
+        data_type: numeric(18, 2)
+        description: "Milhas positivas ou NULL nas exceções da opção B."
+      - name: trip_duration_minutes
+        data_type: numeric(18, 2)
+        description: "De 1 a 180 minutos, inclusive nas exceções."
+        tests: [not_null]
+      - name: avg_speed_mph
+        data_type: numeric(18, 2)
+        description: "Até 100 mph, nula se e somente se a distância for nula."
+      - name: fare_amount
+        data_type: numeric(18, 2)
+        description: "Valor da tarifa base."
+        tests: [not_null]
+      - name: tip_amount
+        data_type: numeric(18, 2)
+        description: "Valor da gorjeta."
+        tests: [not_null]
+      - name: tip_percentage
+        data_type: numeric(18, 2)
+        description: "Percentual da gorjeta sobre a tarifa base."
+        tests: [not_null]
+      - name: total_fees_and_tolls
+        data_type: numeric(18, 2)
+        description: "A+ conciliada pela estratégia 4 ou NULL."
+      - name: estimated_driver_gross_revenue
+        data_type: numeric(18, 2)
+        description: "Estimativa de tarifa mais gorjeta, sujeita à regra 2.2C."
+      - name: total_amount
+        data_type: numeric(18, 2)
+        description: "Valor total cobrado do passageiro."
+        tests: [not_null]

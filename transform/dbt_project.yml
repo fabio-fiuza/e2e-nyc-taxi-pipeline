@@ -29,6 +29,9 @@ models:
       +materialized: table
     marts:
       +schema: MARTS
+      +access: public
+      +contract:
+        enforced: true
       +materialized: table
 
 seeds:
