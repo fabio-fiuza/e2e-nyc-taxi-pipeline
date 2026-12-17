@@ -1,0 +1,89 @@
+version: 2
+
+models:
+  - name: int_trips_validated
+    description: Uma linha por trip_id elegível após validação e deduplicação das viagens Yellow Taxi.
+    config:
+      access: private
+    columns:
+      - name: trip_id
+        description: Chave original da ocorrência selecionada na staging.
+        tests: [not_null, unique]
+      - name: vendor_id
+        description: Fornecedor do registro.
+        tests: [not_null]
+      - name: rate_code_id
+        description: Tarifa aplicada, incluindo 99 para desconhecida.
+        tests: [not_null]
+      - name: payment_type_id
+        description: Pagamento da ocorrência selecionada.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['0', '1', '2', '5']
+      - name: pickup_location_id
+        description: Zona de embarque.
+        tests: [not_null]
+      - name: dropoff_location_id
+        description: Zona de desembarque.
+        tests: [not_null]
+      - name: pickup_date_key
+        description: Data de embarque em YYYYMMDD.
+        tests: [not_null]
+      - name: dropoff_date_key
+        description: Data de desembarque em YYYYMMDD.
+        tests: [not_null]
+      - name: pickup_hour_id
+        description: Hora de embarque de 00 a 23.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('hours')
+                field: hour_id
+      - name: dropoff_hour_id
+        description: Hora de desembarque de 00 a 23.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('hours')
+                field: hour_id
+      - name: source_month
+        description: Primeiro dia do mês do arquivo de origem, para auditoria temporal.
+        tests: [not_null]
+      - name: pickup_at
+        description: Instante de embarque.
+        tests: [not_null]
+      - name: dropoff_at
+        description: Instante de desembarque.
+        tests: [not_null]
+      - name: passenger_count
+        description: Ocupação conhecida de um a seis passageiros ou nulo.
+      - name: trip_distance_miles
+        description: Milhas positivas ou nulo quando o deslocamento não é mensurável.
+      - name: trip_duration_minutes
+        description: Duração em minutos entre 1 e 180.
+        tests: [not_null]
+      - name: avg_speed_mph
+        description: Velocidade média calculada antes do arredondamento da duração, nula sem distância.
+      - name: fare_amount
+        description: Tarifa base positiva em dólares.
+        tests: [not_null]
+      - name: tip_amount
+        description: Gorjeta registrada em dólares.
+        tests: [not_null]
+      - name: tip_percentage
+        description: Percentual da gorjeta sobre a tarifa, sem teto.
+        tests: [not_null]
+      - name: tolls_amount
+        description: Pedágios em dólares para validar a soma das taxas.
+        tests: [not_null]
+      - name: total_fees_and_tolls
+        description: Soma A+ em dólares, nula se negativa, inferior aos pedágios ou sem conciliação até um centavo.
+      - name: estimated_driver_gross_revenue
+        description: Tarifa mais gorjeta em dólares, nula se exceder o total em mais de um centavo.
+      - name: total_amount
+        description: Total positivo registrado na ocorrência selecionada, em dólares.
+        tests: [not_null]

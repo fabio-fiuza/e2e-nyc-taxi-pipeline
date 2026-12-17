@@ -1,4 +1,4 @@
-{# População comum às análises 09–14. Preservar a distância da chave e a contagem original. #}
+{# População comum à intermediate e às análises 09–14. Preservar a distância da chave e a contagem original. #}
 {% macro trip_profile_ctes() %}
 {% set tolerance = var('trip_date_tolerance_days') %}
 zones as (
